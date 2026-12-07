@@ -15,6 +15,7 @@ Module.register("MMM-YouTubeRemote", {
     defaultVolume: 10,   // 0–100; start low
     page: null,          // MMM-pages index to switch to on PLAY (null = don't switch)
     errorSeconds: 10,    // how long an error message stays on screen
+    captions: false,     // false = keep YouTube captions off (some videos turn them on by default)
     host: "https://www.youtube-nocookie.com"
   },
 
@@ -89,6 +90,7 @@ Module.register("MMM-YouTubeRemote", {
   startVideo (v) {
     this.destroyPlayer();
     this.wantPlay = true; // after destroyPlayer(); a PAUSE/hide queued behind this PLAY clears it
+    this.captionsApplied = false;
     this.status.videoId = v.id;
     this.setState("stopped"); // a replaced video isn't "playing" until the new player says so
     const slot = document.createElement("div");
@@ -147,7 +149,11 @@ Module.register("MMM-YouTubeRemote", {
   onPlayerStateChange (e) {
     if (!this.player && e.data !== 0) return;
     if (e.data === 1 && !this.wantPlay) { this.player.pauseVideo(); return this.setState("paused"); }
-    if (e.data === 1) this.setState("playing");
+    if (e.data === 1) {
+      // YouTube loads its captions module once playback begins; switch it off then.
+      if (!this.captionsApplied) { this.captionsApplied = true; this.applyCaptions(this.player); }
+      this.setState("playing");
+    }
     else if (e.data === 2) this.setState("paused");
     else if (e.data === 0) this.stop();
   },
@@ -164,6 +170,12 @@ Module.register("MMM-YouTubeRemote", {
   },
 
   // ---- helpers -------------------------------------------------------------------------------
+  applyCaptions (player) {
+    if (this.config.captions || !player || typeof player.unloadModule !== "function") return;
+    try { player.setOption("captions", "track", {}); } catch (e) { /* module not loaded yet */ }
+    try { player.unloadModule("captions"); } catch (e) { /* best effort */ }
+  },
+
   loadApi () {
     if (this.apiReady || window.__ytrApiLoading) return;
     if (window.YT && window.YT.Player) { this.apiReady = true; return; }

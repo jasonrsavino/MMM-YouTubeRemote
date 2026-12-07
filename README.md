@@ -13,7 +13,7 @@ It was built for workout and yoga videos on a full-length mirror, but it works a
   play request, so an idle mirror never contacts YouTube.
 - Hiding the module (for example [MMM-pages](https://github.com/edward-shen/MMM-pages) switching
   pages) pauses the video.
-- Starts quietly by default (volume 10).
+- Starts quietly by default (volume 10), with captions off.
 
 ## Install
 
@@ -34,6 +34,7 @@ No dependencies, so there is no `npm install`.
     defaultVolume: 10,              // 0–100
     page: null,                     // MMM-pages page index to switch to on play (null = don't switch)
     errorSeconds: 10,               // how long error messages stay on screen
+    captions: false,                // false = switch YouTube captions off when a video starts
     host: "https://www.youtube-nocookie.com"
   }
 }
