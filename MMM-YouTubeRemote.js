@@ -23,6 +23,7 @@ Module.register("MMM-YouTubeRemote", {
 
   start () {
     this.player = null;
+    this.wantPlay = false;    // intent: should the loaded video be playing? (survives the loading gap)
     this.apiReady = false;
     this.queue = [];          // commands received before the IFrame API was ready
     this.errorText = "";
@@ -66,7 +67,7 @@ Module.register("MMM-YouTubeRemote", {
     }
   },
 
-  suspend () { if (this.status.state === "playing") this.pause(); },
+  suspend () { this.pause(); },
 
   // ---- commands ------------------------------------------------------------------------------
   play (payload) {
@@ -75,7 +76,11 @@ Module.register("MMM-YouTubeRemote", {
     // Switch to our page first, so an error about a bad link is actually seen.
     if (this.config.page !== null && this.config.page !== undefined) this.sendNotification("PAGE_SELECT", this.config.page);
     const parsed = parseYouTube(typeof input === "string" ? input : "");
-    if (!parsed) return this.showError("Not a YouTube link");
+    if (!parsed) {
+      // Never leave a hidden-but-audible player behind the error message.
+      if (this.player) { this.destroyPlayer(); this.status.videoId = null; }
+      return this.showError("Not a YouTube link");
+    }
     this.clearError();
     this.loadApi();
     this.whenReady(() => this.startVideo(parsed), true);
@@ -83,6 +88,7 @@ Module.register("MMM-YouTubeRemote", {
 
   startVideo (v) {
     this.destroyPlayer();
+    this.wantPlay = true; // after destroyPlayer(); a PAUSE/hide queued behind this PLAY clears it
     this.status.videoId = v.id;
     this.setState("stopped"); // a replaced video isn't "playing" until the new player says so
     const slot = document.createElement("div");
@@ -91,9 +97,13 @@ Module.register("MMM-YouTubeRemote", {
       host: this.config.host,
       width: "100%", height: "100%",
       videoId: v.id,
-      playerVars: { autoplay: 1, start: v.start || 0, controls: 0, rel: 0, playsinline: 1, iv_load_policy: 3 },
+      playerVars: { start: v.start || 0, controls: 0, rel: 0, playsinline: 1, iv_load_policy: 3 },
       events: {
-        onReady: (e) => { e.target.setVolume(this.status.volume); e.target.unMute(); e.target.playVideo(); },
+        onReady: (e) => {
+          e.target.setVolume(this.status.volume);
+          e.target.unMute();
+          if (this.wantPlay) e.target.playVideo(); // a pause/hide during loading wins
+        },
         onStateChange: (e) => this.onPlayerStateChange(e),
         onError: (e) => this.onPlayerError(e)
       }
@@ -101,15 +111,19 @@ Module.register("MMM-YouTubeRemote", {
     this.render();
   },
 
+  // Both work while the video is still loading (state not yet "playing"): they record the intent,
+  // which onReady / onPlayerStateChange honour once the player is up.
   pause () {
-    if (!this.player || this.status.state !== "playing") return;
-    this.player.pauseVideo();
+    if (!this.player) return;
+    this.wantPlay = false;
+    if (typeof this.player.pauseVideo === "function") this.player.pauseVideo();
     this.setState("paused");
   },
 
   resumePlayback () {
-    if (!this.player || this.status.state !== "paused") return;
-    this.player.playVideo();
+    if (!this.player || this.status.state === "playing") return;
+    this.wantPlay = true;
+    if (typeof this.player.playVideo === "function") this.player.playVideo();
   },
 
   stop () {
@@ -132,6 +146,7 @@ Module.register("MMM-YouTubeRemote", {
   // ---- player events -------------------------------------------------------------------------
   onPlayerStateChange (e) {
     if (!this.player && e.data !== 0) return;
+    if (e.data === 1 && !this.wantPlay) { this.player.pauseVideo(); return this.setState("paused"); }
     if (e.data === 1) this.setState("playing");
     else if (e.data === 2) this.setState("paused");
     else if (e.data === 0) this.stop();
@@ -179,6 +194,7 @@ Module.register("MMM-YouTubeRemote", {
   destroyPlayer () {
     if (this.player) { try { this.player.destroy(); } catch (e) { Log.warn("[YouTubeRemote] destroy", e); } }
     this.player = null;
+    this.wantPlay = false;
     if (this.boxEl) this.boxEl.textContent = "";
   },
 
