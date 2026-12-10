@@ -39,6 +39,38 @@
     return { id: id, start: seconds(u.searchParams.get("t") || u.searchParams.get("start")) };
   }
 
-  if (typeof module !== "undefined" && module.exports) module.exports = { parseYouTube: parseYouTube };
-  else root.parseYouTube = parseYouTube;
+  // Playlist link -> { listId } or null. Needs a list= param on a YouTube host (a bare ID is too
+  // ambiguous). Rejects auto-generated Mixes (RD…: per-user and endless) and the private
+  // Watch later / Liked videos lists (WL, LL), which can't be read without signing in.
+  var LIST_RE = /^[A-Za-z0-9_-]{10,64}$/;
+  function parsePlaylist(input) {
+    if (typeof input !== "string") return null;
+    var s = input.trim();
+    if (!/^https?:\/\//i.test(s)) {
+      if (/^[a-z][a-z0-9+.-]*:/i.test(s)) return null;
+      s = "https://" + s;
+    }
+    var u;
+    try { u = new URL(s); } catch (e) { return null; }
+    if (u.protocol !== "https:" && u.protocol !== "http:") return null;
+    if (HOSTS.indexOf(u.hostname.toLowerCase()) < 0) return null;
+    var list = u.searchParams.get("list");
+    if (!list || !LIST_RE.test(list) || /^RD/.test(list)) return null;
+    return { listId: list };
+  }
+
+  // The IFrame API plays at most `max` IDs per playlist. Longer lists play a window that starts
+  // at the tapped video. Returns { ids, index } or null for an empty / non-array list.
+  function playlistWindow(ids, index, max) {
+    if (!Array.isArray(ids) || ids.length === 0) return null;
+    var i = Math.floor(Number(index));
+    if (!isFinite(i) || i < 0) i = 0;
+    if (i > ids.length - 1) i = ids.length - 1;
+    if (ids.length <= max) return { ids: ids.slice(), index: i };
+    return { ids: ids.slice(i, i + max), index: 0 };
+  }
+
+  var api = { parseYouTube: parseYouTube, parsePlaylist: parsePlaylist, playlistWindow: playlistWindow };
+  if (typeof module !== "undefined" && module.exports) module.exports = api;
+  else { root.parseYouTube = parseYouTube; root.parsePlaylist = parsePlaylist; root.playlistWindow = playlistWindow; }
 })(typeof window !== "undefined" ? window : this);
