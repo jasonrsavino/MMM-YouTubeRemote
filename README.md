@@ -120,7 +120,8 @@ appears as soon as `main` has a commit the Pi doesn't. Only merge to `main` when
 
 1. Work on a branch; `npm test` passes.
 2. Bump `version` in `package.json` (semver), merge the branch to `main`.
-3. Tag it: `git tag vX.Y.Z`, then push: `git push origin main --follow-tags`.
+3. Tag it (annotated, so `--follow-tags` sends it): `git tag -a vX.Y.Z -m vX.Y.Z`, then push:
+   `git push origin main --follow-tags`.
 4. On the Pi: `git -C ~/MagicMirror/modules/MMM-YouTubeRemote pull`, then `pm2 restart MagicMirror` if
    `node_helper.js` changed (the Mirror page reloads itself), otherwise just refresh the page
    (`mm-api refresh`).
