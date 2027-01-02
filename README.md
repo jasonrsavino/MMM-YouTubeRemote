@@ -23,9 +23,11 @@ It was built for workout and yoga videos on a full-length mirror, but it works a
 ```sh
 cd ~/MagicMirror/modules
 git clone https://github.com/jasonrsavino/MMM-YouTubeRemote.git
+cd MMM-YouTubeRemote && npm ci --omit=dev
 ```
 
-No npm dependencies, so there is no `npm install`. For playlist **import** only, install the
+The only dependency is `express` (for the playlist API's JSON body parser); it is declared here
+rather than borrowed from MagicMirror's own copy. For playlist **import** only, install the
 [yt-dlp](https://github.com/yt-dlp/yt-dlp#installation) standalone binary. It only reads the list
 (`--flat-playlist`) and never downloads video.
 
@@ -111,7 +113,7 @@ example the GeckoView permission `PERMISSION_AUTOPLAY_AUDIBLE` or Firefox's
 `media.autoplay.default = 0`.
 
 ## Development
-`npm test` runs the link-parser tests (Node 22+, no dependencies).
+`npm test` runs the tests (Node 22+; they need no `npm install`).
 
 ## Releasing
 
@@ -122,7 +124,8 @@ appears as soon as `main` has a commit the Pi doesn't. Only merge to `main` when
 2. Bump `version` in `package.json` (semver), merge the branch to `main`.
 3. Tag it (annotated, so `--follow-tags` sends it): `git tag -a vX.Y.Z -m vX.Y.Z`, then push:
    `git push origin main --follow-tags`.
-4. On the Pi: `git -C ~/MagicMirror/modules/MMM-YouTubeRemote pull`, then `pm2 restart MagicMirror` if
+4. On the Pi: `git -C ~/MagicMirror/modules/MMM-YouTubeRemote pull` (plus `npm ci --omit=dev` in the
+   module if `package-lock.json` changed), then `pm2 restart MagicMirror` if
    `node_helper.js` changed (the Mirror page reloads itself), otherwise just refresh the page
    (`mm-api refresh`).
 

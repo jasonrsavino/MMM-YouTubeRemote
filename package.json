@@ -1,6 +1,6 @@
 {
   "name": "mmm-youtuberemote",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "MagicMirror² module: play a YouTube video on the mirror, controlled entirely by notifications (e.g. from a phone via MMM-Remote-Control).",
   "main": "MMM-YouTubeRemote.js",
   "scripts": {
@@ -13,5 +13,8 @@
     "remote"
   ],
   "author": "Jason Savino",
-  "license": "MIT"
+  "license": "MIT",
+  "dependencies": {
+    "express": "^5.3.0"
+  }
 }
